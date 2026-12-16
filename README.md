@@ -19,6 +19,10 @@ Dependencias:
 * Flasher OpenOCD: https://openocd.org/pages/getting-openocd.html
 * Drivers de ST. https://www.st.com/en/development-tools/stsw-link009.html
 
+El workflow de pull requests compila los tres targets G031 en un runner
+autohospedado Linux con CMake, Make y el toolchain ARM disponibles en el PATH.
+Por seguridad, no ejecuta código de pull requests provenientes de forks.
+
 **************************************************
 
 https://www.youtube.com/watch?v=ew0XWd-blwE&t=2509s
