@@ -24,7 +24,7 @@ config_all.bat     :: creates build/ dirs and runs CMake for F767, G031, G070
 ```bat
 build_all.bat      :: runs mingw32-make for active targets
 ```
-Currently `build_all.bat` only builds G031 (F767 and G070 lines are commented out). To build a specific target manually:
+`build_all.bat` builds F767, G031, and G070 after `config_all.bat` has configured them. To build a specific target manually:
 ```bat
 mingw32-make --silent --directory=build/G031
 ```
