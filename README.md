@@ -20,7 +20,7 @@ Dependencias:
 * Drivers de ST. https://www.st.com/en/development-tools/stsw-link009.html
 
 Los proyectos de firmware configurados son F767, G031 (Control, Reles y Dongle)
-y G070; no existe un proyecto G030. F767 y G070 no compilaban porque faltaba
+y G070. F767 y G070 no compilaban porque faltaba
 habilitar el reloj CRC en sus implementaciones de RCC.
 
 El workflow de pull requests compila los tres proyectos en un runner
