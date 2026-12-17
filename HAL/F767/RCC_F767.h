@@ -98,6 +98,8 @@ namespace RCC {
 
   void enable_DAC_clock();
 
+  void enable_CRC_clock();
+
   /** Funciones para relojes del sistema */
   void enable_SYSCFG_clock();
   void enable_power_clock();
