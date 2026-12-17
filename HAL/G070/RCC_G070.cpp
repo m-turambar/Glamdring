@@ -129,6 +129,12 @@ namespace RCC
     APBENR2.set(TIM17EN);
   }
 
+  void enable_CRC_clock()
+  {
+    const flag CRCEN(12);
+    AHBENR.set(CRCEN);
+  }
+
   /*********************************************************/
   /** Funciones para configurar o leer relojes del sistema */
   /*********************************************************/

@@ -157,6 +157,12 @@ namespace RCC
     APB1ENR.set(DACEN);
   }
 
+  void enable_CRC_clock()
+  {
+    const flag CRCEN(12);
+    AHB1ENR.set(CRCEN);
+  }
+
   /*********************************************************/
   /** Funciones para configurar o leer relojes del sistema */
   /*********************************************************/
