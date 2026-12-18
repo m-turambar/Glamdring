@@ -11,6 +11,7 @@
 #include "app_acelerometro.h"
 #include "app_nrf24.h"
 #include "app_gpio.h"
+#include "app_rtc.h"
 #include "Procesador.h"
 
 void inicializacion();
@@ -75,6 +76,7 @@ int main(void)
     g_uart2 = &uart2;
     uart2.enable();
     uart2.enable_interrupt_rx(callback_uart2);
+    configurar_rtc(procesador, uart2);
     uart2 << "Hola soy un Control\n";
 
     //////////////

@@ -14,3 +14,7 @@ target_sources(App PRIVATE
     ../app/Procesador.h
     ../app/Procesador.cpp
 )
+
+if (TARGET_MCU MATCHES "STM32G031xx")
+    target_sources(App PRIVATE ../app/app_rtc.h ../app/app_rtc.cpp)
+endif()
