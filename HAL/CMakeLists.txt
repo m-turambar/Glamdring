@@ -59,6 +59,8 @@ elseif (TARGET_MCU MATCHES "STM32G031xx")
         G031/NVIC_G031.h
         G031/RCC_G031.cpp
         G031/RCC_G031.h
+        G031/RTC_G031.cpp
+        G031/RTC_G031.h
     )
 elseif (TARGET_MCU MATCHES "STM32G070xx")
     target_sources(HAL PRIVATE
