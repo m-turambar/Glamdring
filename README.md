@@ -40,10 +40,10 @@ RTC en G031 (Control, Reles, Dongle y Dongle_4_Relays), por la UART del disposit
   pero no avanza durante el reset ni funciona con alimentación VBAT. Debe ajustarse
   después de perder la alimentación. La fecha interna no se expone.
 
-Para ejecutar las pruebas de RTC, usa `python test/test_rtc.py` y
-especifica el puerto serie cuando se solicite (por ejemplo, `COM5` en Windows
-o `/dev/ttyACM0` en Linux). También se puede definir `RTC_PORT` para evitar
-la solicitud interactiva.
+Para ejecutar las pruebas de RTC, instala `pyserial`, usa `python test/test_rtc.py`
+y selecciona el número del puerto serie de la lista (incluye `/dev/ttyACM*` y
+`/dev/ttyUSB*` en Linux). También se puede definir `RTC_PORT` con el nombre del
+puerto para evitar la selección interactiva.
 
 **************************************************
 

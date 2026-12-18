@@ -3,12 +3,31 @@ import time
 import unittest
 
 import serial
+import serial.tools.list_ports
+
+
+def seleccionar_puerto():
+    puertos = sorted(serial.tools.list_ports.comports(), key=lambda puerto: puerto.device)
+    if not puertos:
+        raise RuntimeError("No se encontraron puertos serie.")
+
+    for indice, puerto in enumerate(puertos, 1):
+        print(f"{indice}: {puerto.device}")
+
+    while True:
+        try:
+            seleccion = int(input("Seleccione el número del puerto serie: "))
+            if 1 <= seleccion <= len(puertos):
+                return puertos[seleccion - 1].device
+        except ValueError:
+            pass
+        print("Selección inválida.")
 
 
 class RTCTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        puerto = os.environ.get("RTC_PORT") or input("Puerto serie (COM5 o /dev/ttyACM0): ").strip()
+        puerto = os.environ.get("RTC_PORT") or seleccionar_puerto()
         cls.ser = serial.Serial(puerto, 115200, timeout=1)
         time.sleep(2)
         cls.ser.reset_input_buffer()
