@@ -10,3 +10,4 @@
 *.cmake
 !cmake_scripts/*
 build/*
+__pycache__/

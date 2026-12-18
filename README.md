@@ -31,7 +31,7 @@ El workflow de pull requests compila los tres proyectos en un runner
 autohospedado Linux con CMake, Make y el toolchain ARM disponibles en el PATH.
 Por seguridad, no ejecuta código de pull requests provenientes de forks.
 
-RTC en G031 (Control, Reles y Dongle), por la UART del dispositivo:
+RTC en G031 (Control, Reles, Dongle y Dongle_4_Relays), por la UART del dispositivo:
 * `{tsHHMMSS}` ajusta la hora en formato de 24 horas, por ejemplo `{ts143005}`.
 * `{tg}` lee la hora. Ambas operaciones responden con `{tHHMMSS}` seguido de un salto de línea;
   ante un fallo del RTC responden `RTC error`. Los comandos inválidos se ignoran.
@@ -39,6 +39,11 @@ RTC en G031 (Control, Reles y Dongle), por la UART del dispositivo:
   El valor del reloj se conserva durante un reset mientras el dominio RTC siga alimentado,
   pero no avanza durante el reset ni funciona con alimentación VBAT. Debe ajustarse
   después de perder la alimentación. La fecha interna no se expone.
+
+Para ejecutar las pruebas de RTC, usa `python test/test_rtc.py` y
+especifica el puerto serie cuando se solicite (por ejemplo, `COM5` en Windows
+o `/dev/ttyACM0` en Linux). También se puede definir `RTC_PORT` para evitar
+la solicitud interactiva.
 
 **************************************************
 
