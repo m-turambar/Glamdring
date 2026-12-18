@@ -36,8 +36,8 @@ RTC en G031 (Control, Reles y Dongle), por la UART del dispositivo:
 * `{tg}` lee la hora. Ambas operaciones responden con `{tHHMMSS}` seguido de un salto de línea;
   ante un fallo del RTC responden `RTC error`. Los comandos inválidos se ignoran.
 * Se utiliza el oscilador interno LSI nominal de 32 kHz, cuya precisión es limitada.
-  La hora se conserva durante un reset mientras el dominio RTC siga alimentado, pero
-  el reloj se detiene durante el reset y no funciona con alimentación VBAT. Debe ajustarse
+  El valor del reloj se conserva durante un reset mientras el dominio RTC siga alimentado,
+  pero no avanza durante el reset ni funciona con alimentación VBAT. Debe ajustarse
   después de perder la alimentación. La fecha interna no se expone.
 
 **************************************************
