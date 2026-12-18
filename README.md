@@ -31,6 +31,15 @@ El workflow de pull requests compila los tres proyectos en un runner
 autohospedado Linux con CMake, Make y el toolchain ARM disponibles en el PATH.
 Por seguridad, no ejecuta código de pull requests provenientes de forks.
 
+RTC en G031 (Control, Reles y Dongle), por la UART del dispositivo:
+* `{tsHHMMSS}` ajusta la hora en formato de 24 horas, por ejemplo `{ts143005}`.
+* `{tg}` lee la hora. Ambas operaciones responden con `{tHHMMSS}` seguido de un salto de línea;
+  ante un fallo del RTC responden `RTC error`. Los comandos inválidos se ignoran.
+* Se utiliza el oscilador interno LSI nominal de 32 kHz, cuya precisión es limitada.
+  La hora se conserva durante un reset mientras el dominio RTC siga alimentado, pero
+  el reloj se detiene durante el reset y no funciona con alimentación VBAT. Debe ajustarse
+  después de perder la alimentación. La fecha interna no se expone.
+
 **************************************************
 
 https://www.youtube.com/watch?v=ew0XWd-blwE&t=2509s

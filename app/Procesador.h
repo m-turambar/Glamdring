@@ -5,6 +5,8 @@
 void null_execution(uint8_t b = 0);
 void null_execution(uint16_t a = 0);
 void null_execution(uint16_t a = 0, uint8_t b = 0);
+void null_execution();
+void null_execution(uint8_t a, uint8_t b, uint8_t c);
 void null_execution(Buffer& buf);
 void default_reset_hook(uint8_t b);
 
@@ -21,6 +23,7 @@ struct Procesador
         PWM,
         NRF,
         GPIO,
+        RTC,
         Reset,
         Test
     };
@@ -32,6 +35,8 @@ struct Procesador
     void (*pwm_hook)(uint16_t pwm_pulse_width, uint8_t pwm_canal) { &null_execution };
     void (*nrf_hook)(Buffer& buffer) { &null_execution };
     void (*gpio_hook)(uint8_t b) { &null_execution };
+    void (*rtc_get_hook)() { &null_execution };
+    void (*rtc_set_hook)(uint8_t hora, uint8_t minuto, uint8_t segundo) { &null_execution };
     void (*reset_hook)(uint8_t b) { &default_reset_hook };
     void (*test_hook)(uint8_t b)  { &null_execution };
 
@@ -50,6 +55,8 @@ private:
     uint8_t pwm_canal {0};
     Buffer nrf_buf;
     uint8_t gpio_byte {0};
+    uint8_t rtc_datos[7] {};
+    uint8_t rtc_longitud {0};
     uint8_t reset_byte {0};
     uint8_t test_byte  {0};
 };

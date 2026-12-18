@@ -6,6 +6,8 @@ void null_execution(Buffer& buf) {}
 void null_execution(uint16_t a, uint8_t b) {}
 void null_execution(uint16_t a) { null_execution(a, 42);}
 void null_execution(uint8_t b) {}
+void null_execution() {}
+void null_execution(uint8_t a, uint8_t b, uint8_t c) {}
 void default_reset_hook(uint8_t b) {
     if (b == 'r') {
         if (g_uart1) {
@@ -37,6 +39,9 @@ Procesador::Proceso seleccionar_proceso(uint8_t b)
             break;
         case 'g':
             proceso = Proceso::GPIO;
+            break;
+        case 't':
+            proceso = Proceso::RTC;
             break;
         case 'r':
             proceso = Proceso::Reset;
@@ -116,6 +121,17 @@ bool Procesador::procesar_interno(const uint8_t b)
     case Proceso::GPIO:
         gpio_byte = b;
         break;
+    case Proceso::RTC:
+        if (rtc_longitud >= sizeof(rtc_datos))
+            return false;
+        if (rtc_longitud == 0) {
+            if (b != 'g' && b != 's')
+                return false;
+        } else if (rtc_datos[0] != 's' || b < '0' || b > '9') {
+            return false;
+        }
+        rtc_datos[rtc_longitud++] = b;
+        break;
     case Proceso::Reset:
         reset_byte = b;
         break;
@@ -158,6 +174,17 @@ void Procesador::ejecutar_mensaje()
     if (proceso == Proceso::GPIO) {
         gpio_hook(gpio_byte);
     }
+    if (proceso == Proceso::RTC) {
+        if (rtc_longitud == 1 && rtc_datos[0] == 'g') {
+            rtc_get_hook();
+        } else if (rtc_longitud == 7 && rtc_datos[0] == 's') {
+            const uint8_t hora = (rtc_datos[1] - '0') * 10 + rtc_datos[2] - '0';
+            const uint8_t minuto = (rtc_datos[3] - '0') * 10 + rtc_datos[4] - '0';
+            const uint8_t segundo = (rtc_datos[5] - '0') * 10 + rtc_datos[6] - '0';
+            if (hora < 24 && minuto < 60 && segundo < 60)
+                rtc_set_hook(hora, minuto, segundo);
+        }
+    }
     if (proceso == Proceso::Reset) {
         reset_hook(reset_byte);
     }
@@ -176,5 +203,6 @@ void Procesador::clear_status()
     pwm_canal = 0;
     nrf_buf.clear();
     gpio_byte = 0;
+    rtc_longitud = 0;
     test_byte = 0;
 }

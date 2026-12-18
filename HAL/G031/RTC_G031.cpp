@@ -128,6 +128,9 @@ bool leer(Tiempo& tiempo)
     const size_t valor = memoria(TR);
     const size_t fecha = memoria(DR);
     (void)fecha;
+    desbloquear();
+    ICSR.reset(RSF);
+    bloquear();
     tiempo.hora = decimal((valor >> 16) & 0x3f);
     tiempo.minuto = decimal((valor >> 8) & 0x7f);
     tiempo.segundo = decimal(valor & 0x7f);
