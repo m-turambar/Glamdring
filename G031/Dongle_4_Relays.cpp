@@ -8,6 +8,7 @@
 #include "EXTI.h"
 
 #include "app_nrf24.h"
+#include "app_rtc.h"
 #include "Procesador.h"
 
 void inicializacion();
@@ -71,6 +72,7 @@ int main(void)
     uart1.enable();
     uart1.enable_fifo();
     uart1.enable_interrupt_rx(callback_uart1);
+    configurar_rtc(procesador, uart1);
     uart1 << "Hola soy un dongle\n";
 
     const GPIO::pin radio_ce(GPIO::PORTB, 1);

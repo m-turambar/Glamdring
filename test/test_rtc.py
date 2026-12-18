@@ -8,7 +8,8 @@ import serial
 class RTCTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.ser = serial.Serial(os.environ.get("RTC_PORT", "COM5"), 115200, timeout=1)
+        puerto = os.environ.get("RTC_PORT") or input("Puerto serie (COM5 o /dev/ttyACM0): ").strip()
+        cls.ser = serial.Serial(puerto, 115200, timeout=1)
         time.sleep(2)
         cls.ser.reset_input_buffer()
 
