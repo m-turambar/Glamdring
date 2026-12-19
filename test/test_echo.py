@@ -1,9 +1,10 @@
 import serial
+import sys
 import time
 
 # prueba generada con GPT.
 
-def test_echo(port="COM5", baudrate=115200, message=b"Hola Micro!\n"):
+def test_echo(port="/dev/ttyUSB1", baudrate=115200, message=b"This is an echo test"):
     try:
         # Open the serial port
         with serial.Serial(port, baudrate, timeout=1) as ser:
@@ -36,4 +37,4 @@ def test_echo(port="COM5", baudrate=115200, message=b"Hola Micro!\n"):
 
 
 if __name__ == "__main__":
-    test_echo()
+    sys.exit(0 if test_echo() else 1)

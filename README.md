@@ -31,6 +31,13 @@ El workflow de pull requests compila los tres proyectos en un runner
 autohospedado Linux con CMake, Make y el toolchain ARM disponibles en el PATH.
 Por seguridad, no ejecuta código de pull requests provenientes de forks.
 
+El workflow UART echo se ejecuta en pull requests del mismo repositorio y requiere
+un runner autohospedado Linux con la etiqueta `uart-echo`, Python 3 con `venv`
+y acceso a `/dev/ttyUSB1`. El dispositivo conectado debe tener ya cargado un
+firmware que devuelva por UART los bytes recibidos a 115200 baudios. El workflow
+instala pyserial en un entorno temporal y comprueba el mensaje `This is an echo test`.
+Para ejecutarlo manualmente, instala pyserial y usa `python3 test/test_echo.py`.
+
 RTC en G031 (Control, Reles, Dongle y Dongle_4_Relays), por la UART del dispositivo:
 * `{tsHHMMSS}` ajusta la hora en formato de 24 horas, por ejemplo `{ts143005}`.
 * `{tg}` lee la hora. Ambas operaciones responden con `{tHHMMSS}` seguido de un salto de línea;
