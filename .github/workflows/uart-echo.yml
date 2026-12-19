@@ -9,7 +9,7 @@ permissions:
 jobs:
   echo:
     if: github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, Linux, uart-echo]
+    runs-on: [self-hosted, Linux]
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2

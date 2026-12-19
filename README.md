@@ -31,8 +31,8 @@ El workflow de pull requests compila los tres proyectos en un runner
 autohospedado Linux con CMake, Make y el toolchain ARM disponibles en el PATH.
 Por seguridad, no ejecuta código de pull requests provenientes de forks.
 
-El workflow UART echo se ejecuta en pull requests del mismo repositorio y requiere
-un runner autohospedado Linux con la etiqueta `uart-echo`, Python 3 con `venv`
+El workflow UART echo se ejecuta en pull requests del mismo repositorio. Todos
+los runners autohospedados Linux elegibles requieren Python 3 con `venv`
 y acceso a `/dev/ttyUSB1`. El dispositivo conectado debe tener ya cargado un
 firmware que devuelva por UART los bytes recibidos a 115200 baudios. El workflow
 instala pyserial en un entorno temporal y comprueba el mensaje `This is an echo test`.
