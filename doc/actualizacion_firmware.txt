@@ -1,0 +1,168 @@
+Propuesta: transferencia y actualización remota de firmware
+===========================================================
+
+Alcance
+-------
+Propuesta para STM32G031, con transporte por UART mediante un adaptador
+USB-UART o por radio NRF24L01+ conectada por SPI. El canal se considera
+confiable; no se propone autenticación, cifrado ni control de acceso. La
+comprobación de integridad detecta errores accidentales, no ataques. Esto no
+está implementado y no implica que la transferencia sea USB nativa.
+
+Situación actual
+----------------
+* G031/STM32G031F8Px_FLASH.ld asigna los 64 KiB de flash declarados a una
+  aplicación desde 0x08000000; no reserva espacio para un bootloader ni otra
+  imagen. Son capacidades del linker: confirmar el componente instalado.
+* G031/Control.cpp y Reles.cpp usan USART2 a 115200; Dongle.cpp y
+  Dongle_4_Relays.cpp usan USART1 a 115200. El hardware necesita exponer la
+  UART correspondiente y un adaptador USB-UART para conectarla a una PC.
+* app/Procesador.cpp procesa comandos delimitados por llaves, no binarios
+  arbitrarios. HAL/NRF24.cpp configura payloads de un byte y transmite/lee
+  un byte por operación; app/app_nrf24.cpp conecta el radio al flujo de
+  comandos. No existe un protocolo de transferencia de imágenes.
+* HAL/FLASH.cpp sólo habilita prefetch. Se asume un driver de borrado y
+  programación disponible, pero faltan la lógica de actualización y el
+  bootloader. flash-glamdring.sh usa OpenOCD para programar desde fuera.
+* cmake_scripts/utils.cmake genera .elf, .hex y .bin. El .bin debe generarse
+  a partir de una aplicación enlazada para la nueva dirección de ejecución.
+  HAL/SCB.cpp fija VTOR en 0x08000000 durante el arranque de G031/G070:
+  también debe modificarse para una aplicación desplazada.
+
+Diseño recomendado
+-----------------
+Instalar inicialmente por OpenOCD un bootloader residente y una aplicación
+enlazada para su partición. En cada reset el bootloader decide si ejecuta la
+aplicación o entra al modo de recuperación/actualización. La aplicación puede
+recibir una orden de actualización, guardar una solicitud persistente y
+reiniciar; debe existir también una forma de entrar al bootloader sin una
+aplicación funcional (por ejemplo un pin o una ventana de espera al arrancar).
+El bootloader necesita sus propios periféricos de comunicación, también en
+recuperación; no puede depender de que la aplicación dañada esté ejecutándose.
+
+Particiones, alineadas a las unidades de borrado del dispositivo:
+
+  bootloader | metadatos | A: aplicación ejecutable | B: imagen recibida
+
+B es almacenamiento temporal: contiene una copia de la nueva aplicación
+enlazada para ejecutarse en A, no una aplicación enlazada para B. Reservar A,
+B y metadatos sin solapar unidades de borrado. El linker de la aplicación debe
+limitar FLASH a A y ubicar allí la tabla de vectores y la carga inicial de
+datos; el linker del bootloader debe limitarse a su región. El build debe
+fallar si alguna imagen excede su región. Mantener el bootloader fuera de
+cualquier borrado de actualización y verificar, para el MCU exacto, tamaño de
+página, granularidad de programación, lectura durante escritura, watchdog,
+requisitos de alimentación y protección de regiones. El bootloader sólo se
+actualizaría mediante un procedimiento separado de recuperación.
+
+Al iniciar A, validar que el puntero inicial de pila esté en RAM y el vector
+de reset en A, con las restricciones de alineación y arquitectura pertinentes.
+Detener interrupciones y periféricos pendientes, restablecer el estado de
+procesador necesario, configurar la tabla de vectores para A, cargar MSP y
+saltar a Reset_Handler. El arranque de A no debe volver a configurar VTOR a
+la base antigua y debe restablecer las interrupciones cuando corresponda.
+Verificar el mecanismo de vectores y su alineación en cada MCU antes de portar;
+no asumir que todos se comportan igual.
+
+Capacidad
+---------
+Sea F la flash disponible, L el tamaño reservado para el bootloader, M el
+reservado para metadatos y S el tamaño de cada slot, todos incluyendo el
+redondeo a unidades de borrado. Para el esquema anterior:
+
+  L + M + 2*S <= F
+  tamaño de cada imagen de aplicación <= S
+  S <= floor_alineado((F - L - M) / 2)
+
+No es que el firmware deba ocupar al menos la mitad: cada imagen debe caber
+como máximo en algo MENOR que la mitad de la flash total cuando L y M son
+positivos. Contar todos los bytes cargados en flash, incluidos datos
+inicializados y relleno, no sólo .text. Ejemplo aritmético para los 64 KiB
+declarados en G031: si tras medir y alinear se reservaran 8 KiB para L y
+4 KiB para M, quedarían 26 KiB para cada slot. Es ilustrativo, no una
+partición validada ni una estimación del tamaño real del bootloader.
+Medir los .bin/map actuales y comprobar que la aplicación y el bootloader
+caben antes de elegir las particiones. G070 y F767 declaran 128 KiB y
+2048 KiB respectivamente en sus linker scripts, pero necesitan diseño y
+validación separados por sus distintas geometrías de flash.
+
+Este esquema conserva la versión anterior durante la descarga, pero NO ofrece
+rollback después de empezar a copiar sobre A. Dos slots ejecutables con
+selección/rollback requieren enlazado y vectores adecuados para cada slot o
+imágenes reubicables, más un mecanismo de confirmación de arranque. Como
+alternativas, flash externa puede almacenar la imagen nueva y permitir una
+aplicación interna mayor; una actualización directa sobre A ahorra B, pero
+una interrupción deja la aplicación incompleta y requiere recuperación por
+bootloader. No asumir rollback en ninguno de estos casos sin guardar la imagen
+anterior y diseñar explícitamente su restauración.
+
+Protocolo y secuencia
+--------------------
+Usar el mismo protocolo lógico sobre UART o radio, independiente del
+transporte, con tramas binarias de longitud explícita y límites comprobados.
+Definir versión y codificación de campos, identificador de dispositivo/
+variante, dirección de enlace esperada, longitud exacta y CRC de imagen;
+definir completamente el CRC (polinomio, inicialización, reflexión, XOR
+final y orden de bytes) de forma idéntica en ambos extremos. Rechazar variante,
+dirección, longitud o versión de protocolo incompatibles antes de borrar.
+El emisor envía una imagen completa, no el ELF sin procesar.
+
+1. El host solicita modo actualización y espera READY del bootloader. BEGIN
+   anuncia los metadatos; el receptor valida límites y prepara B sin tocar A.
+   Tras un reinicio durante la descarga, empezar de nuevo en offset cero
+   borrando B, salvo que se implemente persistencia segura del progreso.
+2. DATA lleva offset/secuencia, longitud, bytes y control de integridad de
+   trama. El receptor acepta sólo el siguiente bloque esperado, comprueba los
+   límites y confirma únicamente tras escribirlo y verificarlo en flash.
+   Alinear bloques y offsets a la unidad de programación, excepto el último,
+   que se rellena en RAM antes de escribir.
+   ACK indica el siguiente offset; una retransmisión idéntica por ACK perdido
+   se confirma sin volver a programar. Rechazar datos duplicados diferentes o
+   fuera de orden. Usar timeout y reintentos limitados; manejar errores de
+   borrado/programación, búfer lleno y aborto sin ejecutar una imagen parcial.
+3. END comprueba que llegaron exactamente todos los bytes y calcula el CRC
+   sobre B leída de flash. Sólo entonces se marca la instalación pendiente.
+   Especificar el relleno final hasta la granularidad de programación, sin
+   incluirlo en la longitud ni en el CRC anunciado.
+4. Antes de borrar A, guardar de forma persistente y resistente a cortes la
+   transición a INSTALANDO. Copiar B a A por unidades de borrado y verificar
+   el CRC de A; conservar B intacta hasta completar. Si se corta la energía
+   durante la instalación, el bootloader vuelve a copiar desde B al reiniciar
+   y nunca salta a A mientras INSTALANDO esté activo. Si B no verifica, queda
+   en recuperación y solicita otra imagen.
+5. Sólo después de verificar A, registrar de forma atómica A válida y borrar
+   la solicitud pendiente. Ante metadatos incompletos o corruptos, permanecer
+   en recuperación; usar registros redundantes/versionados y marcadores de
+   compromiso compatibles con la programación de flash. El host consulta el
+   resultado tras el reinicio; un ACK de descarga no significa instalación
+   completada. Si A era válida antes de recibir B y la descarga se interrumpe
+   antes de INSTALANDO, A sigue intacta y puede arrancar o reintentarse la
+   descarga. Si se está recuperando de una instalación fallida, no asumir que
+   A es válida: permanecer en recuperación hasta completar la nueva copia.
+
+En UART, implementar framing que permita cualquier byte, control de flujo
+con parada y espera y tiempos que incluyan el borrado/programación. El
+protocolo binario debe separarse del parser de llaves existente. En radio,
+un host conectado a un dongle necesita un puente UART-radio y un receptor
+en el dispositivo. SPI sólo conecta el MCU con el NRF24; el enlace remoto es
+radio. Ampliar el driver para payloads de hasta 32 bytes, sus longitudes y
+tramas completas, fragmentación/reensamblado, control de FIFO y cambios de
+modo TX/RX. Los ACK/reintentos del radio no sustituyen la confirmación de
+escritura de cada bloque. Usar bloques pequeños y parada y espera para
+respetar RAM, FIFO y tiempos de flash; determinar tamaños y timeouts mediante
+mediciones.
+
+Implementación y validación
+--------------------------
+1. Medir tamaños y geometría real; definir particiones y scripts de linker,
+   bootloader mínimo, arranque/vector y mecanismo de recuperación.
+2. Implementar recepción y programación con el driver flash supuesto y una
+   herramienta de host; comenzar por UART y reutilizar el protocolo en radio.
+3. Probar imágenes de tamaño cero, máximo y excesivo, variante/dirección
+   incorrecta, CRC erróneo, tramas truncadas, duplicadas y fuera de orden,
+   pérdida de ACK, desconexión y fallo de flash. Confirmar que no se escribe
+   fuera de B/A y que una imagen inválida no se ejecuta.
+4. En hardware, cortar alimentación durante recepción, marcado pendiente,
+   borrado/copia de cada página y marcado válido; comprobar recuperación,
+   CRC y ejecución de la imagen correcta. Probar arranques repetidos, watchdog,
+   flujos UART y radio con pérdidas, y el acceso de recuperación con A dañada.

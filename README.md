@@ -13,6 +13,8 @@ Desarrollo de hardware para:
 
 El proyecto Glamdring es un éxito.
 
+Propuesta de actualización remota de firmware: [doc/actualizacion_firmware.txt](doc/actualizacion_firmware.txt).
+
 **************************************************
 Dependencias:
 * Compilador ARM-none-eabi. https://developer.arm.com/downloads/-/gnu-rm
