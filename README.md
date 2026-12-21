@@ -52,6 +52,83 @@ y selecciona el número del puerto serie de la lista (incluye `/dev/ttyACM*` y
 `/dev/ttyUSB*` en Linux). También se puede definir `RTC_PORT` con el nombre del
 puerto para evitar la selección interactiva.
 
+## Auditoría de tamaño de G031
+
+Medición con ARM GNU 13.2.1, newlib-nano 4.4.0, CMake sin `CMAKE_BUILD_TYPE`
+(sin optimización explícita), `-ffunction-sections`, `-fdata-sections` y
+`--gc-sections`. Los resultados dependen del compilador, configuración y fuentes.
+FLASH incluye el contenido inicial de `.data`; RAM incluye `.data`, `.bss` y
+la reserva del linker de 512 bytes de heap y 1024 bytes de stack.
+
+| Target | FLASH (bytes / 65536) | RAM (bytes / 8192) |
+|---|---:|---:|
+| Dongle | 29516 | 3144 |
+| Reles | 29456 | 2896 |
+| Dongle_4_Relays | 27208 | 2912 |
+
+Contribución a FLASH en bytes por objeto enlazado, sumando sus secciones
+retenidas de código, constantes, vectores, inicialización, datos y tablas ARM
+de excepciones. El código inline se atribuye al objeto que lo contiene, no
+necesariamente al archivo que lo declara. La fila restante incluye bibliotecas,
+objetos de arranque del compilador, relleno y otras contribuciones del linker;
+no representa una biblioteca individual.
+
+| Archivo | Dongle | Reles | Dongle_4_Relays |
+|---|---:|---:|---:|
+| HAL/GPIO_Port.cpp | 2528 | 2528 | 2528 |
+| HAL/UART.cpp | 2522 | 2456 | 2522 |
+| HAL/NRF24.cpp | 2318 | 2318 | 2318 |
+| HAL/general_timer.cpp | 2268 | 2268 | 480 |
+| app/Procesador.cpp | 1971 | 1971 | 1971 |
+| G031/target.cpp (Dongle, Reles o Dongle_4_Relays) | 1926 | 1932 | 1960 |
+| app/app_nrf24.cpp | 1568 | 1568 | 1568 |
+| HAL/G031/RTC_G031.cpp | 1274 | 1274 | 1274 |
+| HAL/G031/RCC_G031.cpp | 1192 | 1192 | 892 |
+| HAL/SPI.cpp | 876 | 876 | 876 |
+| HAL/helpers.cpp | 766 | 766 | 766 |
+| app/app_rtc.cpp | 567 | 567 | 567 |
+| G031/startup_stm32g031xx.s | 266 | 266 | 266 |
+| app/app_gpio.cpp | 254 | 254 | 0 |
+| HAL/EXTI.cpp | 188 | 188 | 188 |
+| HAL/CRC.cpp | 154 | 154 | 154 |
+| HAL/PWR.cpp | 148 | 148 | 148 |
+| HAL/SCB.cpp | 80 | 80 | 80 |
+| HAL/FLASH.cpp | 60 | 60 | 60 |
+| HAL/DMA.cpp, I2C.cpp, IWDG.cpp, MPU6050.cpp, NVIC.cpp, Powerstep.cpp y app/app_acelerometro.cpp | 0 | 0 | 0 |
+| Bibliotecas, runtime y linker | 8590 | 8590 | 8590 |
+| **Total FLASH** | **29516** | **29456** | **27208** |
+
+Para reproducir el análisis desde la raíz, con el toolchain ARM en el PATH:
+
+```sh
+cmake -S G031 -B build/G031 -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=
+cmake --build build/G031 --parallel --target Dongle.elf Reles.elf Dongle_4_Relays.elf
+arm-none-eabi-size build/G031/Dongle.elf build/G031/Reles.elf build/G031/Dongle_4_Relays.elf
+arm-none-eabi-size -A build/G031/Dongle.elf
+```
+
+Cada enlace genera su propio `build/G031/<target>.map`. En «Linker script and
+memory map» se identifican las secciones retenidas y el objeto de origen;
+no sumar «Discarded input sections», secciones de depuración ni `.bss` a FLASH.
+`arm-none-eabi-size` incluye la reserva de heap/stack en `bss` y las tablas de
+inicialización en `data`, por lo que sus columnas no equivalen directamente a
+las secciones homónimas del map. Para comparar otras configuraciones, usar un
+directorio de build separado:
+
+```sh
+cmake -S G031 -B build/G031-size -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=MinSizeRel
+cmake --build build/G031-size --parallel --target Dongle.elf Reles.elf Dongle_4_Relays.elf
+```
+
+Con el mismo toolchain, `MinSizeRel` (`-Os -DNDEBUG`) produjo 18700, 18660 y
+17824 bytes de FLASH respectivamente, sin cambiar la reserva de RAM. Es la
+primera opción a evaluar, pero requiere pruebas en hardware de UART, radio, RTC
+y salidas antes de adoptarla. El map también muestra `sprintf` desde
+`app_nrf24.cpp` y código de bibliotecas y desenrollado de excepciones: investigar
+su reducción manteniendo el protocolo y el comportamiento de errores, midiendo
+cada cambio. No se recomienda eliminar drivers usados ni asumir que los objetos
+descartados aportan ahorro adicional.
+
 **************************************************
 
 https://www.youtube.com/watch?v=ew0XWd-blwE&t=2509s
