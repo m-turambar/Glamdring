@@ -15,8 +15,8 @@ function(build_target TARGET_NAME)
 
     # set_target_properties(${TARGET_NAME}.elf PROPERTIES OUTPUT_NAME ${TARGET_NAME})
 
-    set(CMAKE_EXE_LINKER_FLAGS
-        "${CMAKE_EXE_LINKER_FLAGS} -Wl,-Map=${PROJECT_BINARY_DIR}/${PROJECT_NAME}.map")# -u _printf_float")
+    target_link_options(${TARGET_NAME}.elf PRIVATE
+        "-Wl,-Map=${PROJECT_BINARY_DIR}/${TARGET_NAME}.map")
 
     set(HEX_FILE ${PROJECT_BINARY_DIR}/${TARGET_NAME}.hex)
     set(BIN_FILE ${PROJECT_BINARY_DIR}/${TARGET_NAME}.bin)
