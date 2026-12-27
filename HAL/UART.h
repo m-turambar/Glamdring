@@ -13,6 +13,7 @@ void USART1_IRQHandler(void);
 void USART2_IRQHandler(void);
 #ifdef STM32F767xx
 void USART3_IRQHandler(void);
+void UART4_IRQHandler(void);
 #else
 void USART3_4_IRQHandler(void);
 #endif
@@ -68,14 +69,17 @@ public:
 
     void enable() const;
 
+    /** Un callback nulo no modifica la configuración de interrupción. */
     const UART& enable_interrupt_rx(void (*callback_arg)(), const uint8_t priority = 3);
 
+    /** Configurar con la UART deshabilitada. */
     void cfg_word_length(const WordLength len) const;
 
     void cfg_stop_bits(const StopBits bits) const;
 
     void cfg_parity(const Parity parity) const;
 
+    /** Un baud de cero deja BRR sin cambios. Reloj supuesto: 16 MHz. */
     void cfg_baud(const size_t baud) const;
 
     const UART& enable_fifo();
