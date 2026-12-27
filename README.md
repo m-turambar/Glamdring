@@ -76,7 +76,14 @@ vuelve a borrar y verificar la página. El borrado mínimo es una página de 2 K
 no 128 bytes. Al fallar intenta borrar de nuevo y bloquear FLASH; un fallo de
 limpieza puede dejar datos en la página, así que no se debe asumir que quedó vacía.
 `resultado_borrado_final` y `resultado_bloqueo` conservan los resultados de
-limpieza incluso si hubo un fallo anterior.
+limpieza incluso si hubo un fallo anterior, siempre que se haya llegado a ellas.
+
+La revisión del driver contra RM0444 confirma los campos de página y estado y
+la secuencia de programación de doble palabra. Riesgos a considerar: espera
+sin timeout a que termine el borrado/programación, y una lectura con error ECC
+doble genera una NMI en vez de devolver `Resultado::error`. El llamador debe
+reservar las páginas, evitar operaciones concurrentes y contemplar estos fallos;
+la prueba requiere hardware para verificar el comportamiento real.
 
 ## Auditoría de tamaño de G031
 
