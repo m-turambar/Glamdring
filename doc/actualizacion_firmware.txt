@@ -9,6 +9,38 @@ confiable; no se propone autenticación, cifrado ni control de acceso. La
 comprobación de integridad detecta errores accidentales, no ataques. Esto no
 está implementado y no implica que la transferencia sea USB nativa.
 
+Arranque actual de G031
+----------------------
+En la configuración de arranque desde la flash principal, el reset inicia la
+aplicación instalada allí; no hay una etapa de selección propia. El origen de
+arranque también depende de la configuración de arranque del dispositivo (pin y
+option bytes): comprobarla en la placa y en RM0444 antes de suponer que un
+reset ejecutará la flash principal. El bootloader de fábrica de ST, cuando se
+selecciona, es distinto de un bootloader residente de este proyecto.
+
+1. G031/CMakeLists.txt enlaza Control, Reles, Dongle y Dongle_4_Relays con
+   G031/STM32G031F8Px_FLASH.ld y startup_stm32g031xx.s. El linker declara
+   flash de 64 KiB desde 0x08000000 y RAM de 8 KiB desde 0x20000000; coloca
+   .isr_vector al inicio de flash y fija _estack en 0x20002000, el extremo
+   superior de la RAM. Son valores del build, no una medición de la placa.
+2. Al arrancar desde esa flash, el procesador toma de la tabla el MSP inicial
+   y la dirección de Reset_Handler. Las entradas siguientes son vectores de
+   excepciones e interrupciones; los handlers débiles no reemplazados caen en
+   Default_Handler, un bucle infinito.
+3. Reset_Handler vuelve a cargar _estack, copia .data desde su imagen en
+   flash a RAM usando los símbolos del linker y pone .bss a cero. Luego llama
+   Bishi_Victorious (HAL/SCB.cpp), que fija VTOR en 0x08000000, ejecuta
+   __libc_init_array para inicializar objetos estáticos y llama a main. Si
+   main retorna, queda en un bucle infinito. Esta secuencia no llama SystemInit.
+4. Cada main llama a inicializacion y configurar_relojes, configura sus
+   periféricos y entra en su bucle de aplicación. Por ejemplo, Dongle prepara
+   UART1 y radio; Reles prepara UART2, relés y radio. Los clocks/periféricos
+   se configuran allí, no en Reset_Handler.
+
+Para más detalle del dispositivo y sus modos de arranque consultar
+G031/doc/RM0444.pdf y G031/doc/DS12992.pdf. La disposición concreta de memoria
+y los valores de option bytes deben verificarse en el componente instalado.
+
 Situación actual
 ----------------
 * G031/STM32G031F8Px_FLASH.ld asigna los 64 KiB de flash declarados a una
@@ -21,9 +53,12 @@ Situación actual
   arbitrarios. HAL/NRF24.cpp configura payloads de un byte y transmite/lee
   un byte por operación; app/app_nrf24.cpp conecta el radio al flujo de
   comandos. No existe un protocolo de transferencia de imágenes.
-* HAL/FLASH.cpp sólo habilita prefetch. Se asume un driver de borrado y
-  programación disponible, pero faltan la lógica de actualización y el
-  bootloader. flash-glamdring.sh usa OpenOCD para programar desde fuera.
+* HAL/FLASH.cpp implementa para G031 desbloqueo, lectura, borrado de páginas
+  de 2048 bytes y programación de dobles palabras alineadas de 8 bytes.
+  Las aplicaciones sólo usan prefetch; faltan la gestión de particiones,
+  la lógica de actualización y el bootloader. El llamador debe evitar accesos
+  concurrentes y programar sólo dobles palabras borradas, incluso si contienen
+  todos unos (ECC). flash-glamdring.sh programa desde fuera usando OpenOCD.
 * cmake_scripts/utils.cmake genera .elf, .hex y .bin. El .bin debe generarse
   a partir de una aplicación enlazada para la nueva dirección de ejecución.
   HAL/SCB.cpp fija VTOR en 0x08000000 durante el arranque de G031/G070:
@@ -55,14 +90,47 @@ página, granularidad de programación, lectura durante escritura, watchdog,
 requisitos de alimentación y protección de regiones. El bootloader sólo se
 actualizaría mediante un procedimiento separado de recuperación.
 
-Al iniciar A, validar que el puntero inicial de pila esté en RAM y el vector
-de reset en A, con las restricciones de alineación y arquitectura pertinentes.
-Detener interrupciones y periféricos pendientes, restablecer el estado de
-procesador necesario, configurar la tabla de vectores para A, cargar MSP y
-saltar a Reset_Handler. El arranque de A no debe volver a configurar VTOR a
-la base antigua y debe restablecer las interrupciones cuando corresponda.
-Verificar el mecanismo de vectores y su alineación en cada MCU antes de portar;
-no asumir que todos se comportan igual.
+Selección y transferencia de control
+-----------------------------------
+Para que el reset llegue al selector, instalar su tabla y código al comienzo
+de la flash principal y conservar la configuración de arranque correspondiente.
+El bootloader necesita su propio linker y startup: inicializa RAM y VTOR antes
+de usar interrupciones y decide con metadatos persistentes si arranca una
+imagen válida, completa una instalación pendiente o permanece en recuperación.
+Una petición de actualización y una imagen parcialmente recibida no deben
+confundirse con una imagen ejecutable confirmada.
+
+En el esquema A/B propuesto, seleccionar la imagen nueva significa verificar B,
+instalarla en A y verificar A antes de arrancarla: no se salta directamente a B.
+Si se desea seleccionar y ejecutar directamente cualquiera de los dos slots,
+cada imagen debe enlazarse para la dirección de su slot (o ser reubicable), con
+su tabla de vectores y datos inicializados correctos. Los metadatos deben indicar
+el slot confirmado y el candidato, y una confirmación tras el arranque debe
+permitir volver al anterior si el candidato falla. No basta con cambiar VTOR:
+el código y sus direcciones absolutas también deben corresponder al slot.
+
+Antes de saltar a una imagen, comprobar metadatos, variante, tamaño e
+integridad, y que toda la imagen y su tabla estén dentro del slot. Validar el
+MSP inicial alineado a 8 bytes dentro de la RAM permitida, admitiendo el
+extremo superior de RAM como pila vacía, y el vector de reset con bit Thumb
+activado y dirección dentro de la imagen ejecutable. Rechazar cualquier
+imagen inválida y conservar un camino de recuperación.
+
+El salto no es un reset de hardware. Ejecutarlo en Thread mode privilegiado:
+enmascarar interrupciones, detener SysTick, DMA y periféricos usados por el
+bootloader, deshabilitar y limpiar interrupciones pendientes en NVIC y sus
+fuentes, y limpiar excepciones pendientes aplicables. Definir el estado de
+relojes, watchdog y periféricos que recibe la aplicación, o restaurar el estado
+esperado por su inicialización; un watchdog activo puede seguir corriendo.
+Configurar VTOR a la tabla de la aplicación con la alineación requerida por
+G031, aplicar las barreras de memoria apropiadas, seleccionar MSP y cargar el
+MSP y PC desde los dos primeros vectores. La transferencia final debe evitar
+usar la pila de C después de cambiar MSP y no debe retornar al bootloader.
+El startup de la aplicación debe usar su propia base en vez de escribir
+0x08000000 en Bishi_Victorious y rehabilitar interrupciones cuando sea seguro.
+Verificar alineación, estado y secuencia en RM0444 y en hardware; las
+interrupciones no enmascarables también requieren un estado coherente de
+vectores y pila durante la transición.
 
 Capacidad
 ---------
@@ -156,7 +224,7 @@ Implementación y validación
 --------------------------
 1. Medir tamaños y geometría real; definir particiones y scripts de linker,
    bootloader mínimo, arranque/vector y mecanismo de recuperación.
-2. Implementar recepción y programación con el driver flash supuesto y una
+2. Implementar recepción y programación usando y validando el driver flash y una
    herramienta de host; comenzar por UART y reutilizar el protocolo en radio.
 3. Probar imágenes de tamaño cero, máximo y excesivo, variante/dirección
    incorrecta, CRC erróneo, tramas truncadas, duplicadas y fuera de orden,
