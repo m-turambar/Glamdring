@@ -16,3 +16,15 @@ build_target(Control)
 build_target(Reles)
 build_target(Dongle)
 build_target(Dongle_4_Relays)
+
+add_executable(pruebas_FLASH.elf EXCLUDE_FROM_ALL
+    $<TARGET_OBJECTS:HAL>
+    ${SOURCES}
+    ../test/pruebas_FLASH.cpp
+)
+target_include_directories(pruebas_FLASH.elf PRIVATE ../HAL)
+target_link_options(pruebas_FLASH.elf PRIVATE
+    "-Wl,-T,${CMAKE_SOURCE_DIR}/../test/pruebas_FLASH.ld"
+    "-Wl,-Map=${PROJECT_BINARY_DIR}/pruebas_FLASH.map")
+set_property(TARGET pruebas_FLASH.elf APPEND PROPERTY LINK_DEPENDS
+    "${CMAKE_SOURCE_DIR}/../test/pruebas_FLASH.ld")

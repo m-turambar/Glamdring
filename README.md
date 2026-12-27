@@ -54,6 +54,30 @@ y selecciona el número del puerto serie de la lista (incluye `/dev/ttyACM*` y
 `/dev/ttyUSB*` en Linux). También se puede definir `RTC_PORT` con el nombre del
 puerto para evitar la selección interactiva.
 
+## Prueba de FLASH en STM32G031x8
+
+La prueba es destructiva: borra la página 31 completa (2 KiB, direcciones
+`0x0800F800` a `0x0800FFFF`) y sustituye el firmware al cargarla. Úsala sólo en
+un STM32G031x8 de 64 KiB dedicado a pruebas, después de respaldar sus datos y
+confirmar que esa página no contiene configuración, bootloader ni datos necesarios.
+El target es opcional; su linker reserva esa página y falla si la imagen invade
+el espacio reservado.
+
+```sh
+cmake -S G031 -B build/G031 -G "Unix Makefiles"
+cmake --build build/G031 --target pruebas_FLASH.elf
+```
+
+Carga `build/G031/pruebas_FLASH.elf` con el depurador y ejecuta hasta el bucle
+final. Inspecciona `etapa`: `Etapa::ok` indica éxito; de lo contrario `fallo`,
+`resultado`, `direccion_fallo` y `estado_flash` identifican el fallo. La prueba
+borra y verifica toda la página, programa y verifica 128 bytes alineados, y
+vuelve a borrar y verificar la página. El borrado mínimo es una página de 2 KiB,
+no 128 bytes. Al fallar intenta borrar de nuevo y bloquear FLASH; un fallo de
+limpieza puede dejar datos en la página, así que no se debe asumir que quedó vacía.
+`resultado_borrado_final` y `resultado_bloqueo` conservan los resultados de
+limpieza incluso si hubo un fallo anterior.
+
 ## Auditoría de tamaño de G031
 
 Medición con ARM GNU 13.2.1, newlib-nano 4.4.0, CMake sin `CMAKE_BUILD_TYPE`
