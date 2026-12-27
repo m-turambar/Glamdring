@@ -75,6 +75,9 @@ borra y verifica toda la página, programa y verifica 128 bytes alineados, y
 vuelve a borrar y verificar la página. El borrado mínimo es una página de 2 KiB,
 no 128 bytes. Al fallar intenta borrar de nuevo y bloquear FLASH; un fallo de
 limpieza puede dejar datos en la página, así que no se debe asumir que quedó vacía.
+`resultado` refleja el resultado de la API; si la lectura tiene éxito pero los
+datos no coinciden, `datos_distintos` es verdadero y `valor_leido` y
+`valor_esperado` muestran la diferencia.
 `resultado_borrado_final` y `resultado_bloqueo` conservan los resultados de
 limpieza incluso si hubo un fallo anterior, siempre que se haya llegado a ellas.
 

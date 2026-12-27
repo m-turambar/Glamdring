@@ -20,6 +20,9 @@ volatile Etapa fallo = Etapa::iniciando;
 volatile FLASH::Resultado resultado = FLASH::Resultado::ok;
 volatile uint32_t direccion_fallo = 0;
 volatile uint32_t estado_flash = 0;
+volatile bool datos_distintos = false;
+volatile uint64_t valor_leido = 0;
+volatile uint64_t valor_esperado = 0;
 volatile FLASH::Resultado resultado_borrado_final = FLASH::Resultado::ok;
 volatile FLASH::Resultado resultado_bloqueo = FLASH::Resultado::ok;
 
@@ -41,6 +44,11 @@ bool comprobar(Etapa actual, uint32_t dir, uint64_t esperado)
     resultado = r;
     direccion_fallo = dir;
     estado_flash = FLASH::estado();
+    if (r == FLASH::Resultado::ok) {
+        datos_distintos = true;
+        valor_leido = valor;
+        valor_esperado = esperado;
+    }
     return false;
 }
 
