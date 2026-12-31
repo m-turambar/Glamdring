@@ -1,7 +1,5 @@
 #include "GPIO_Port.h"
 #include "RCC.h"
-#include "PWR.h"
-#include "FLASH.h"
 #include "UART.h"
 #include "NVIC.h"
 #include "NRF24.h"
@@ -11,11 +9,8 @@
 #include "app_gpio.h"
 #include "app_rtc.h"
 #include "Procesador.h"
+#include "inicializacion.h"
 #include <cstring>
-
-void inicializacion();
-void configurar_relojes();
-void error(void);
 
 GPIO::pin LED(GPIO::PORTA, 0, "LED");
 GPIO::pin salidas[] {
@@ -140,35 +135,4 @@ int main(void)
             procesador.procesar_mensaje(b);
         }
     }
-}
-
-void inicializacion()
-{
-    FLASH::prefetch_buffer_enable();
-    RCC::enable_SYSCFG_clock();
-    RCC::enable_power_clock();
-    PWR::configurar_regulador(PWR::Voltaje::Range_1);
-}
-
-void configurar_relojes()
-{
-    RCC::configurar_prescaler_APB(RCC::APB_Prescaler::P16);
-    RCC::configurar_prescaler_AHB(RCC::AHB_Prescaler::P1);
-
-    if (!RCC::is_HSI_ready())
-        error();
-
-    RCC::seleccionar_SYSCLK(RCC::SystemClockSwitch::HSISYS);
-    RCC::SystemClockSwitch fuente_sysclk = RCC::status_SYSCLK();
-
-    if (fuente_sysclk != RCC::SystemClockSwitch::HSISYS)
-        error();
-
-    RCC::configurar_prescaler_APB(RCC::APB_Prescaler::P1);
-}
-
-void error(void)
-{
-    while (1)
-        ;
 }

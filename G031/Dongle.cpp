@@ -1,7 +1,5 @@
 #include "GPIO_Port.h"
 #include "RCC.h"
-#include "PWR.h"
-#include "FLASH.h"
 #include "general_timer.h"
 #include "UART.h"
 #include "NVIC.h"
@@ -12,10 +10,7 @@
 #include "app_gpio.h"
 #include "app_rtc.h"
 #include "Procesador.h"
-
-void inicializacion();
-void configurar_relojes();
-void error(void);
+#include "inicializacion.h"
 
 GPIO::pin LED(GPIO::PORTA, 0, "LED");
 Procesador procesador;
@@ -72,6 +67,7 @@ int main(void)
 {
     inicializacion();
     configurar_relojes();
+    RCC::seleccionar_reloj_USART2(RCC::RelojesUsart::PCLK);
 
     RCC::enable_port_clock(RCC::GPIO_Port::A);
     RCC::enable_port_clock(RCC::GPIO_Port::B);
@@ -130,37 +126,4 @@ int main(void)
             procesador.procesar_mensaje(b);
         }
     }
-}
-
-void inicializacion()
-{
-    FLASH::prefetch_buffer_enable();
-    RCC::enable_SYSCFG_clock();
-    RCC::enable_power_clock();
-    PWR::configurar_regulador(PWR::Voltaje::Range_1);
-}
-
-void configurar_relojes()
-{
-    RCC::configurar_prescaler_APB(RCC::APB_Prescaler::P16);
-    RCC::configurar_prescaler_AHB(RCC::AHB_Prescaler::P1);
-
-    if (!RCC::is_HSI_ready())
-        error();
-
-    RCC::seleccionar_SYSCLK(RCC::SystemClockSwitch::HSISYS);
-    RCC::SystemClockSwitch fuente_sysclk = RCC::status_SYSCLK();
-
-    if (fuente_sysclk != RCC::SystemClockSwitch::HSISYS)
-        error();
-
-    RCC::configurar_prescaler_APB(RCC::APB_Prescaler::P1);
-    RCC::seleccionar_reloj_USART2(RCC::RelojesUsart::PCLK);
-}
-
-void error(void)
-{
-    /* User can add his own implementation to report the HAL error return state */
-    while (1)
-        ;
 }

@@ -18,6 +18,10 @@ build_target(Dongle)
 build_target(Dongle_4_Relays)
 build_target(Dongle_4_OpenDrain)
 
+foreach(TARGET_NAME Control Reles Dongle Dongle_4_Relays)
+    target_sources(${TARGET_NAME}.elf PRIVATE inicializacion.cpp)
+endforeach()
+
 add_executable(pruebas_FLASH.elf EXCLUDE_FROM_ALL
     $<TARGET_OBJECTS:HAL>
     ${SOURCES}
