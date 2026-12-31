@@ -12,8 +12,11 @@
 #include "Procesador.h"
 #include "inicializacion.h"
 
-GPIO::pin LED(GPIO::PORTA, 0);
+GPIO::pin LED(GPIO::PORTA, 0, "LED");
 Procesador procesador;
+GPIO::pin* const pines[] {
+    &LED,
+};
 
 extern "C" {
 void EXTI4_15_IRQHandler(void)
@@ -44,8 +47,13 @@ void callback_uart2()
     }
 }
 
-void manage_gpio(uint8_t b)
+void manage_gpio(const char* comando)
 {
+    const char b = comando[0];
+    if (b == 'g') {
+        listar_gpio(pines, sizeof(pines) / sizeof(pines[0]), *g_uart1);
+        return;
+    }
     if (b == 't') {
         encender_pin_durante(tim16_ptr, LED, 1000);
     } else if (b == '0') {
@@ -75,7 +83,7 @@ int main(void)
     uart1.enable_fifo();
     uart1.enable_interrupt_rx(callback_uart1);
     configurar_rtc(procesador, uart1);
-    uart1 << "Hola soy un dongle\n";
+    uart1 << "Hola soy dongle\n";
 
     // UART uart2(UART::Peripheral::USART2, 9600);
     // g_uart2 = &uart2;

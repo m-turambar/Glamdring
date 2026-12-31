@@ -86,7 +86,7 @@ enum class PullResistor {
 class GPIO_Port
 {
 public:
-    GPIO_Port(const Port port)
+    constexpr GPIO_Port(const Port port)
         : base(static_cast<size_t>(port))
         , MODER(base)
         , OTYPER(base + 0x4)
@@ -100,6 +100,8 @@ public:
         , AFRH(base + 0x24)
         , BRR(base + 0x28)
     {}
+
+    Port puerto() const { return static_cast<Port>(base); }
 
     /* entrada, salida, alternate, analogico */
     const GPIO_Port& cfg_mode(const uint8_t pin, const Mode mode) const;
@@ -155,10 +157,12 @@ private:
 class pin
 {
 public:
-    pin(const GPIO_Port& port_arg, const uint8_t num_arg)
-        : port(port_arg)
-        , num(num_arg)
-    {}
+    pin(const GPIO_Port& port_arg, uint8_t num_arg, const char* label_arg = nullptr);
+
+    Port puerto() const { return port.puerto(); }
+    uint8_t numero() const { return num; }
+    const char* id() const { return pin_id; }
+    const char* label() const { return pin_label; }
 
     const pin& cfg_mode(const Mode mode) const;
     const pin& cfg_output_type(const OutputType ot) const;
@@ -178,6 +182,8 @@ public:
 private:
     const GPIO_Port& port;
     const uint8_t num;
+    char pin_id[4] {};
+    char pin_label[28] {};
 };
 
 } // namespace GPIO

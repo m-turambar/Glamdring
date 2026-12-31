@@ -15,6 +15,27 @@ GPIO_Port PORTC(Port::C);
 GPIO_Port PORTD(Port::D);
 GPIO_Port PORTF(Port::F);
 
+static char letra_puerto(Port puerto)
+{
+    switch (puerto) {
+    case Port::A: return 'a';
+    case Port::B: return 'b';
+    case Port::C: return 'c';
+    case Port::D: return 'd';
+    case Port::F: return 'f';
+#ifdef STM32F767xx
+    case Port::E: return 'e';
+    case Port::G: return 'g';
+    case Port::H: return 'h';
+    case Port::I: return 'i';
+    case Port::J: return 'j';
+    case Port::K: return 'k';
+#endif
+    }
+    return '\0';
+}
+
+
 /* Varias de estas funciones hacen read-modify-write, y si en ese proceso ocurre una interrupción que haga lo
  * mismo, podemos tener problemas. Por eso es importante usar los registros de bloqueo del gpio, para realizar
  * operaciones atómicas. */
@@ -186,6 +207,27 @@ void GPIO_Port::pin_for_interrupt(const uint8_t pin, IRQn_Type IRQn) const
 /*************************************************************************************************************/
 /*************************************************************************************************************/
 /*************************************************************************************************************/
+
+pin::pin(const GPIO_Port& port_arg, const uint8_t num_arg, const char* label_arg)
+    : port(port_arg)
+    , num(num_arg)
+{
+    size_t posicion = 0;
+    pin_id[posicion++] = letra_puerto(port.puerto());
+    if (num >= 10)
+        pin_id[posicion++] = '0' + num / 10;
+    pin_id[posicion++] = '0' + num % 10;
+    pin_id[posicion] = '\0';
+
+    if (label_arg != nullptr) {
+        size_t longitud = 0;
+        while (longitud < sizeof(pin_label) - 1 && label_arg[longitud] != '\0') {
+            pin_label[longitud] = label_arg[longitud];
+            ++longitud;
+        }
+        pin_label[longitud] = '\0';
+    }
+}
 
 const pin& pin::cfg_mode(Mode mode) const
 {

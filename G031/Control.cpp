@@ -13,9 +13,12 @@
 #include "Procesador.h"
 #include "inicializacion.h"
 
-GPIO::pin LED(GPIO::PORTA, 12);
-GPIO::pin Boton(GPIO::PORTC, 15); // con pull-up interno. Apretamos y se pone a GND.
+GPIO::pin LED(GPIO::PORTA, 12, "LED");
+GPIO::pin Boton(GPIO::PORTC, 15, "Boton"); // con pull-up interno. Apretamos y se pone a GND.
 Procesador procesador;
+GPIO::pin* const pines[] {
+    &LED,
+};
 
 /** interrumpir esta funcion con un breakpoint hace que no vuelva a entrar. Por qué?
  * Osea si el pin se baja y no "atrapamos" ese flanco de bajada, a menos que modifiquemos el diseño
@@ -52,6 +55,18 @@ void callback_tim17(void* arg)
     }
 };
 
+void manage_gpio(const char* comando)
+{
+    const char b = comando[0];
+    if (b == 'g') {
+        listar_gpio(pines, sizeof(pines) / sizeof(pines[0]), *g_uart2);
+    } else if (b == '0') {
+        LED.reset_output();
+    } else if (b == '1') {
+        LED.set_output();
+    }
+}
+
 int main(void)
 {
     inicializacion();
@@ -64,6 +79,7 @@ int main(void)
 
     LED.salida();
     Boton.entrada(); // con pull-up interno. Apretamos y se pone a GND.
+    procesador.gpio_hook = manage_gpio;
     procesador.nrf_hook = process_buffer;
 
     ///////////////
@@ -73,7 +89,7 @@ int main(void)
     uart2.enable();
     uart2.enable_interrupt_rx(callback_uart2);
     configurar_rtc(procesador, uart2);
-    uart2 << "Hola soy un Control\n";
+    uart2 << "Hola soy control\n";
 
     //////////////
 

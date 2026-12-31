@@ -161,6 +161,7 @@ int main(void)
     g_uart2 = &uart2;
     uart2.enable_interrupt_rx(callback_uart2);
     uart2.enable_fifo().enable();
+    uart2 << "Hola soy g070\n";
 
     // SPI spi1(SPI::Peripheral::SPI1_I2S1);
     // spi1.config_mode(SPI::Mode::HighFalling);

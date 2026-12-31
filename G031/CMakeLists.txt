@@ -16,6 +16,7 @@ build_target(Control)
 build_target(Reles)
 build_target(Dongle)
 build_target(Dongle_4_Relays)
+build_target(Dongle_4_OpenDrain)
 
 foreach(TARGET_NAME Control Reles Dongle Dongle_4_Relays)
     target_sources(${TARGET_NAME}.elf PRIVATE inicializacion.cpp)

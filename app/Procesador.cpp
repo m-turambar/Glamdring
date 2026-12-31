@@ -3,6 +3,7 @@
 #include "UART.h"
 
 void null_execution(Buffer& buf) {}
+void null_execution(const char* texto) {}
 void null_execution(uint16_t a, uint8_t b) {}
 void null_execution(uint16_t a) { null_execution(a, 42);}
 void null_execution(uint8_t b) {}
@@ -119,7 +120,12 @@ bool Procesador::procesar_interno(const uint8_t b)
         nrf_buf.escribir(b);
         break;
     case Proceso::GPIO:
-        gpio_byte = b;
+        if (b == 0 || gpio_longitud >= sizeof(gpio_datos) - 1) {
+            gpio_invalido = true;
+        } else {
+            gpio_datos[gpio_longitud++] = b;
+            gpio_datos[gpio_longitud] = '\0';
+        }
         break;
     case Proceso::RTC:
         if (rtc_longitud >= sizeof(rtc_datos))
@@ -171,8 +177,8 @@ void Procesador::ejecutar_mensaje()
     if (proceso == Proceso::NRF) {
         nrf_hook(nrf_buf);
     }
-    if (proceso == Proceso::GPIO) {
-        gpio_hook(gpio_byte);
+    if (proceso == Proceso::GPIO && !gpio_invalido && gpio_longitud > 0) {
+        gpio_hook(gpio_datos);
     }
     if (proceso == Proceso::RTC) {
         if (rtc_longitud == 1 && rtc_datos[0] == 'g') {
@@ -202,7 +208,10 @@ void Procesador::clear_status()
     dac_data = 0;
     pwm_canal = 0;
     nrf_buf.clear();
-    gpio_byte = 0;
+    for (char& dato : gpio_datos)
+        dato = '\0';
+    gpio_longitud = 0;
+    gpio_invalido = false;
     rtc_longitud = 0;
     test_byte = 0;
 }

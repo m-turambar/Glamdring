@@ -13,10 +13,15 @@
 #include "Procesador.h"
 #include "inicializacion.h"
 
-GPIO::pin LED(GPIO::PORTA, 12);
-GPIO::pin ReleA(GPIO::PORTA, 1);
-GPIO::pin ReleB(GPIO::PORTA, 0);
+GPIO::pin LED(GPIO::PORTA, 12, "LED");
+GPIO::pin ReleA(GPIO::PORTA, 1, "ReleA");
+GPIO::pin ReleB(GPIO::PORTA, 0, "ReleB");
 Procesador procesador;
+GPIO::pin* const pines[] {
+    &LED,
+    &ReleA,
+    &ReleB,
+};
 
 /** interrumpir esta funcion con un breakpoint hace que no vuelva a entrar. Por qué?
  * Osea si el pin se baja y no "atrapamos" ese flanco de bajada, a menos que modifiquemos el diseño
@@ -42,9 +47,12 @@ void callback_uart2()
     }
 }
 
-void manage_relays(uint8_t b)
+void manage_relays(const char* comando)
 {
-    if (b == 't') {
+    const char b = comando[0];
+    if (b == 'g') {
+        listar_gpio(pines, sizeof(pines) / sizeof(pines[0]), *g_uart2);
+    } else if (b == 't') {
         encender_pin_durante(tim16_ptr, ReleA, 1000);
     } else if (b == '0') {
         ReleA.reset_output();
@@ -78,7 +86,7 @@ int main(void)
     uart2.enable();
     uart2.enable_interrupt_rx(callback_uart2);
     configurar_rtc(procesador, uart2);
-    uart2 << "Hola tengo Reles\n";
+    uart2 << "Hola soy reles\n";
 
     const GPIO::pin radio_en(GPIO::PORTA, 11);
     const GPIO::pin radio_irq(GPIO::PORTA, 4);
