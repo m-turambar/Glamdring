@@ -15,6 +15,7 @@ class SerialGUI:
         self.serial_conn = None  # Serial connection object
         self.read_thread = None  # Thread for reading serial data
         self.running = False  # Flag to control the read loop
+        self.ping_after_id = None
 
         ###############################################################################
         # Frame for serial port and baud rate selection
@@ -66,9 +67,12 @@ class SerialGUI:
         self.send_button = ttk.Button(self.input_frame, text="Send", state="disabled", command=self.send_text_input_data)
         self.send_button.grid(row=0, column=1, padx=5)
 
-        # Ping Button
+        # Remote Toggle Button
         self.remote_toggle_button = ttk.Button(self.input_frame, text="Toggle remote", state="disabled", command=self.send_remote_toggle)
         self.remote_toggle_button.grid(row=0, column=2, padx=5)
+
+        self.ping_button = ttk.Button(self.input_frame, text="Ping", state="disabled", command=self.start_ping)
+        self.ping_button.grid(row=0, column=3, padx=5)
 
         self.nrf_broadcast_var = tk.BooleanVar()
         self.nrf_broadcast_check = ttk.Checkbutton(self.input_frame, text="NRF broadcast", variable=self.nrf_broadcast_var)
@@ -170,6 +174,7 @@ class SerialGUI:
             self.port_combobox.config(state="disabled")
             self.baud_combobox.config(state="disabled")
             self.send_button.config(state="normal")
+            self.ping_button.config(state="normal")
             self.remote_toggle_button.config(state="normal")
             self.ptx_button.config(state="normal")
             self.prx_button.config(state="normal")
@@ -182,6 +187,9 @@ class SerialGUI:
             self.show_message(f"Error: {e}")
 
     def disconnect_serial(self):
+        if self.ping_after_id is not None:
+            self.root.after_cancel(self.ping_after_id)
+            self.ping_after_id = None
         if self.serial_conn:
             self.running = False  # Stop the read thread
             self.serial_conn.close()
@@ -191,6 +199,7 @@ class SerialGUI:
         self.port_combobox.config(state="readonly")
         self.baud_combobox.config(state="readonly")
         self.send_button.config(state="disabled")
+        self.ping_button.config(state="disabled")
         self.remote_toggle_button.config(state="disabled")
         self.ptx_button.config(state="disabled")
         self.prx_button.config(state="disabled")
@@ -216,8 +225,29 @@ class SerialGUI:
             self.send_serial_data(data)
 
     def send_remote_toggle(self):
-            data = "{n/{gt}}"
+        self.send_serial_data("{n/{ga0t}}")
+
+    def start_ping(self):
+        data = self.input_entry.get()
+        if not data or not self.serial_conn or self.ping_after_id is not None:
+            return
+        if self.nrf_broadcast_var.get():
+            data = f"{{n/{data}}}"
+        self.ping_button.config(state="disabled")
+        self.send_ping(data, 10)
+
+    def send_ping(self, data, remaining):
+        self.ping_after_id = None
+        try:
             self.send_serial_data(data)
+        except serial.SerialException as e:
+            self.show_message(f"Error: {e}")
+            self.disconnect_serial()
+            return
+        if remaining > 1:
+            self.ping_after_id = self.root.after(1000, self.send_ping, data, remaining - 1)
+        else:
+            self.ping_button.config(state="normal")
 
     def send_ptx(self):
         self.send_serial_data("{nm0}")

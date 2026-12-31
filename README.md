@@ -64,6 +64,10 @@ botón lo actualiza periódicamente. Por ello su estado puede cambiar después d
 un comando GPIO. Las respuestas a comandos recibidos por radio salen por la
 UART del receptor, no se envían automáticamente de regreso por radio.
 
+En `gui/main.py`, **Toggle remote** envía `{n/{ga0t}}`. **Ping** envía el
+contenido actual del campo diez veces, inmediatamente y luego cada segundo;
+respeta la opción **NRF broadcast** y se cancela al desconectar.
+
 `GPIO::pin` guarda por separado su identificador (`id()`, por ejemplo `a0`) y
 una etiqueta opcional (`label()`), sin asignar memoria dinámica. Al listar los
 pines se combinan, por ejemplo como `a0_LED`. Las etiquetas de más de 27
