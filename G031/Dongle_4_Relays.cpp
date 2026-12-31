@@ -8,21 +8,30 @@
 #include "EXTI.h"
 
 #include "app_nrf24.h"
+#include "app_gpio.h"
 #include "app_rtc.h"
 #include "Procesador.h"
+#include <cstring>
 
 void inicializacion();
 void configurar_relojes();
 void error(void);
 
-GPIO::pin LED(GPIO::PORTA, 0);
+GPIO::pin LED(GPIO::PORTA, 0, "LED");
 GPIO::pin salidas[] {
-    {GPIO::PORTB, 3},
-    {GPIO::PORTB, 4},
-    {GPIO::PORTA, 2},
-    {GPIO::PORTA, 3},
+    {GPIO::PORTB, 3, "Rele1"},
+    {GPIO::PORTB, 4, "Rele2"},
+    {GPIO::PORTA, 2, "Rele3"},
+    {GPIO::PORTA, 3, "Rele4"},
 };
 Procesador procesador;
+GPIO::pin* const pines[] {
+    &LED,
+    &salidas[0],
+    &salidas[1],
+    &salidas[2],
+    &salidas[3],
+};
 
 extern "C" {
 void EXTI4_15_IRQHandler(void)
@@ -45,12 +54,41 @@ void callback_uart1()
     }
 }
 
-void manage_gpios(uint8_t b)
+void manage_gpios(const char* comando)
 {
-    if (b >= '1' && b <= '4')
-        salidas[b - '1'].set_output();
-    else if (b >= '5' && b <= '8')
-        salidas[b - '5'].reset_output();
+    if (comando[0] == 'g') {
+        listar_gpio(pines, sizeof(pines) / sizeof(pines[0]), *g_uart1);
+        return;
+    }
+    GPIO::pin* pin = buscar_pin(comando, pines, sizeof(pines) / sizeof(pines[0]));
+    if (pin == nullptr) {
+        *g_uart1 << "GPIO error\n";
+        return;
+    }
+
+    const char* accion = comando + std::strlen(pin->id());
+    if (accion[0] == 't' && accion[1] != '\0') {
+        uint16_t milisegundos;
+        if (parsear_milisegundos(accion + 1, milisegundos))
+            toggle_pin_for(tim16_ptr, *pin, milisegundos);
+        else
+            *g_uart1 << "GPIO error\n";
+        return;
+    }
+    if (accion[0] != '\0' && accion[1] == '\0') {
+        if (accion[0] == 't') {
+            pin->toggle();
+            return;
+        }
+        if (accion[0] == 's') {
+            pin->set_output();
+            return;
+        }
+        if (accion[0] == 'r') {
+            pin->reset_output();
+            return;
+        }
+    }
 }
 
 int main(void)
@@ -73,7 +111,7 @@ int main(void)
     uart1.enable_fifo();
     uart1.enable_interrupt_rx(callback_uart1);
     configurar_rtc(procesador, uart1);
-    uart1 << "Hola soy un dongle\n";
+    uart1 << "Hola soy dongle_4_relays\n";
 
     const GPIO::pin radio_ce(GPIO::PORTB, 1);
     const GPIO::pin radio_irq(GPIO::PORTA, 4);
@@ -92,6 +130,8 @@ int main(void)
     radio.tx_ds_callback = callback_nrf24_tx_ds;
     radio.max_rt_callback = callback_nrf24_max_rt;
     radio_irq.pin_for_interrupt(EXTI4_15_IRQn);
+
+    general_timer t16(GeneralTimer::TIM16);
 
     while (true) {
         if (uart1_buf.available()) {

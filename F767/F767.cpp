@@ -78,7 +78,7 @@ int main(void)
     UART uart3(UART::Peripheral::USART3, 115200);
     uart3.enable();
     g_uart3 = &uart3;
-    uart3 << "hola";
+    uart3 << "Hola soy f767\n";
     uart3.enable_interrupt_rx(callback_uart3);
     uart3.enable_fifo().enable();
 

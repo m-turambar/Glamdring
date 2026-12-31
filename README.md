@@ -21,13 +21,62 @@ Dependencias:
 * Flasher OpenOCD: https://openocd.org/pages/getting-openocd.html
 * Drivers de ST. https://www.st.com/en/development-tools/stsw-link009.html
 
-Los proyectos de firmware configurados son F767, G031 (Control, Reles, Dongle y Dongle_4_Relays)
+Los proyectos de firmware configurados son F767, G031 (Control, Reles, Dongle,
+Dongle_4_Relays y Dongle_4_OpenDrain)
 y G070. F767 y G070 no compilaban porque faltaba
 habilitar el reloj CRC en sus implementaciones de RCC.
 
-En Dongle_4_Relays, los comandos `{g1}` a `{g4}` encienden PB3, PB4, PA2 y PA3,
-respectivamente; `{g5}` a `{g8}` los apagan en el mismo orden. Las salidas
-inician apagadas. Se pueden enviar comandos por UART1 o NRF24.
+En Dongle_4_Relays se usa el ID del pin seguido de `s` (poner a 1), `r`
+(poner a 0) o `t` (alternar), por ejemplo `{gb3s}` para poner Rele1 a 1.
+Se puede agregar una duración a `t`, por ejemplo `{gb3t1000}` alterna el pin
+por 1000 ms y lo vuelve a alternar al terminar (2 a 65535 ms).
+No uses 1 ms: se acepta el comando, pero el temporizador no termina y el pin
+no vuelve a su estado anterior.
+Las salidas PB3, PB4, PA2 y PA3 inician apagadas. Se pueden enviar comandos
+por UART1 o NRF24.
+
+Dongle_4_OpenDrain usa los mismos pines como salidas open-drain sin
+resistencias internas y los mismos comandos por ID: `s` libera la salida
+(alta impedancia), `r` la conecta a tierra y `t` alterna entre ambos estados.
+Inician liberadas. `t` sin duración mantiene el nuevo estado; con duración lo
+alterna de nuevo al terminar.
+Antes de conectarlas, verifica la compatibilidad de tensión, corriente,
+referencia de tierra y estados sin alimentación con el circuito externo.
+
+Cada uno de estos dos targets utiliza un solo temporizador para los comandos
+temporizados. No envíes otro comando temporizado ni cambies el mismo pin hasta
+que termine el anterior. El LED también puede cambiar por actividad de NRF24.
+
+Comandos GPIO en los targets G031, por UART o NRF24:
+
+* `{gg}` lista por UART los pines controlables por nombre, por ejemplo
+  `GPIO: a12_LED a1_ReleA a0_ReleB` para Reles. Se listan los pines
+  cuando el comando GPIO comienza por `g`, aunque tenga caracteres adicionales
+  dentro del límite de nueve caracteres después del primer `g`.
+* En Control y Dongle, `{g0}` y `{g1}` ponen el LED a 0 y a 1.
+  En Reles, `{g0}` y `{g1}` controlan ReleA, y `{g2}` y `{g3}` ReleB.
+* En open-drain, poner a 1 libera la salida y poner a 0 la conecta a tierra.
+* Se conserva `{gt}` para el pulso del
+  LED en Dongle o del relé A en Reles. Control sigue enviando `{gt}` por radio.
+
+El LED también indica actividad NRF24; en Control, además, el temporizador del
+botón lo actualiza periódicamente. Por ello su estado puede cambiar después de
+un comando GPIO. Las respuestas a comandos recibidos por radio salen por la
+UART del receptor, no se envían automáticamente de regreso por radio.
+
+`GPIO::pin` guarda por separado su identificador (`id()`, por ejemplo `a0`) y
+una etiqueta opcional (`label()`), sin asignar memoria dinámica. Al listar los
+pines se combinan, por ejemplo como `a0_LED`. Las etiquetas de más de 27
+caracteres se truncan.
+
+La prueba de protocolo GPIO se puede ejecutar con un compilador C++17:
+
+```sh
+g++ -std=c++17 -Itest/gpio_stubs -Iapp -IHAL test/test_gpio.cpp app/Procesador.cpp app/app_gpio.cpp -o test_gpio
+./test_gpio
+g++ -std=c++17 -DSTM32G031xx -IHAL test/test_gpio_metadata.cpp HAL/GPIO_Port.cpp HAL/helpers.cpp HAL/EXTI.cpp -o test_gpio_metadata
+./test_gpio_metadata
+```
 
 El workflow de pull requests compila los tres proyectos en un runner
 autohospedado Linux con CMake, Make y el toolchain ARM disponibles en el PATH.
@@ -40,7 +89,7 @@ firmware que devuelva por UART los bytes recibidos a 115200 baudios. El workflow
 instala pyserial en un entorno temporal y comprueba el mensaje `This is an echo test`.
 Para ejecutarlo manualmente, instala pyserial y usa `python3 test/test_echo.py`.
 
-RTC en G031 (Control, Reles, Dongle y Dongle_4_Relays), por la UART del dispositivo:
+RTC en G031 (Control, Reles, Dongle, Dongle_4_Relays y Dongle_4_OpenDrain), por la UART del dispositivo:
 * `{tsHHMMSS}` ajusta la hora en formato de 24 horas, por ejemplo `{ts143005}`.
 * `{tg}` lee la hora. Ambas operaciones responden con `{tHHMMSS}` seguido de un salto de línea;
   ante un fallo del RTC responden `RTC error`. Los comandos inválidos se ignoran.

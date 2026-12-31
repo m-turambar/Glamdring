@@ -16,6 +16,7 @@ build_target(Control)
 build_target(Reles)
 build_target(Dongle)
 build_target(Dongle_4_Relays)
+build_target(Dongle_4_OpenDrain)
 
 add_executable(pruebas_FLASH.elf EXCLUDE_FROM_ALL
     $<TARGET_OBJECTS:HAL>
