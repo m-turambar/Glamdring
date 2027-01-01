@@ -15,7 +15,7 @@ class EchoTest(unittest.TestCase):
 
         self.assertTrue(test_echo.test_echo())
 
-        serial_port.assert_called_once_with("/dev/ttyUSB1", 115200, timeout=1)
+        serial_port.assert_called_once_with("/dev/ttyUSB0", 115200, timeout=1)
         connection.write.assert_called_once_with(b"This is an echo test")
         connection.read.assert_called_once_with(len(b"This is an echo test"))
 
@@ -36,6 +36,14 @@ class EchoTest(unittest.TestCase):
             runpy.run_path(test_echo.__file__, run_name="__main__")
 
         self.assertEqual(result.exception.code, 1)
+
+    @patch.dict("os.environ", {"UART_ECHO_PORT": "/dev/ttyUSB1"})
+    @patch("serial.Serial", side_effect=serial.SerialException("port unavailable"))
+    def test_command_uses_configured_port(self, serial_port):
+        with self.assertRaises(SystemExit):
+            runpy.run_path(test_echo.__file__, run_name="__main__")
+
+        serial_port.assert_called_once_with("/dev/ttyUSB1", 115200, timeout=1)
 
     @patch("time.sleep")
     @patch("serial.Serial")

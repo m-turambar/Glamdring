@@ -1,10 +1,15 @@
-import serial
+import os
 import sys
 import time
 
+import serial
+
 # prueba generada con GPT.
 
-def test_echo(port="/dev/ttyUSB1", baudrate=115200, message=b"This is an echo test"):
+DEFAULT_PORT = "/dev/ttyUSB0"
+
+
+def test_echo(port=DEFAULT_PORT, baudrate=115200, message=b"This is an echo test"):
     try:
         # Open the serial port
         with serial.Serial(port, baudrate, timeout=1) as ser:
@@ -37,4 +42,4 @@ def test_echo(port="/dev/ttyUSB1", baudrate=115200, message=b"This is an echo te
 
 
 if __name__ == "__main__":
-    sys.exit(0 if test_echo() else 1)
+    sys.exit(0 if test_echo(port=os.environ.get("UART_ECHO_PORT", DEFAULT_PORT)) else 1)
