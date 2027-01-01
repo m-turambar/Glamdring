@@ -86,12 +86,21 @@ El workflow de pull requests compila los tres proyectos en un runner
 autohospedado Linux con CMake, Make y el toolchain ARM disponibles en el PATH.
 Por seguridad, no ejecuta código de pull requests provenientes de forks.
 
+El workflow de master usa un único runner Linux con la etiqueta
+`firmware-builder` y actualiza `~/proyectos/Glamdring` con `git pull --ff-only`
+antes de ejecutar `./build_all.sh`. También se puede iniciar manualmente. El
+checkout debe estar en `master`, sin cambios locales, y tener acceso a `origin`;
+ejecuta `./config_all.sh` allí antes del primer build. Los binarios quedan en
+`build/<TARGET>/`. Si falla la actualización o compilación, el workflow falla y
+los binarios existentes pueden no corresponder al último commit.
+
 El workflow UART echo se ejecuta en pull requests del mismo repositorio y requiere
 un runner autohospedado Linux con la etiqueta `uart-echo`, Python 3 con `venv`
-y acceso a `/dev/ttyUSB1`. El dispositivo conectado debe tener ya cargado un
+y acceso a `/dev/ttyUSB0`. El dispositivo conectado debe tener ya cargado un
 firmware que devuelva por UART los bytes recibidos a 115200 baudios. El workflow
 instala pyserial en un entorno temporal y comprueba el mensaje `This is an echo test`.
 Para ejecutarlo manualmente, instala pyserial y usa `python3 test/test_echo.py`.
+Por defecto usa `/dev/ttyUSB0`; define `UART_ECHO_PORT` para elegir otro puerto.
 
 RTC en G031 (Control, Reles, Dongle, Dongle_4_Relays y Dongle_4_OpenDrain), por la UART del dispositivo:
 * `{tsHHMMSS}` ajusta la hora en formato de 24 horas, por ejemplo `{ts143005}`.

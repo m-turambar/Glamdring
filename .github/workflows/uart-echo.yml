@@ -16,6 +16,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Test UART echo
+        env:
+          UART_ECHO_PORT: /dev/ttyUSB0
         run: |
           venv="$(mktemp -d)"
           trap 'rm -rf "$venv"' EXIT

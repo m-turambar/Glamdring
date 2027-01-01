@@ -1,0 +1,32 @@
+name: Build master on firmware runner
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: [self-hosted, Linux, firmware-builder]
+    steps:
+      - name: Pull master and build
+        shell: bash
+        run: |
+          cd "$HOME/proyectos/Glamdring"
+          if [ "$(git branch --show-current)" != master ]; then
+            echo "El checkout debe estar en la rama master." >&2
+            exit 1
+          fi
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "El checkout tiene cambios locales; no se actualizara." >&2
+            exit 1
+          fi
+          git pull --ff-only origin master
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]; then
+            echo "El checkout no coincide con origin/master." >&2
+            exit 1
+          fi
+          ./build_all.sh
