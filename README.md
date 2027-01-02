@@ -94,6 +94,22 @@ ejecuta `./config_all.sh` allí antes del primer build. Los binarios quedan en
 `build/<TARGET>/`. Si falla la actualización o compilación, el workflow falla y
 los binarios existentes pueden no corresponder al último commit.
 
+Tras un build exitoso, el resumen del job muestra el reporte de memoria de
+Dongle. También queda en `build/G031/Dongle-size.md` en el runner; no se sube
+como artifact. Para generarlo localmente después de compilar Dongle:
+
+```sh
+python3 scripts/dongle_size_report.py --map build/G031/Dongle.map --elf build/G031/Dongle.elf --output build/G031/Dongle-size.md
+```
+
+Requiere Python 3.8 o posterior y `arm-none-eabi-objdump` en el PATH (también se
+puede indicar con `--objdump`). El reporte muestra el mapa de secciones FLASH,
+incluida una barra de direcciones muestreada (secciones pequeñas pueden no aparecer),
+contribuciones de objetos y capacidad disponible. La RAM usada incluye la reserva
+de heap y stack del linker, no su uso real. El gráfico Mermaid depende del
+visor Markdown; el resumen de Actions podría mostrar el código en vez del gráfico.
+Las cifras reflejan el ELF y map existentes: recompila antes de generar el reporte.
+
 El workflow UART echo se ejecuta en pull requests del mismo repositorio y requiere
 un runner autohospedado Linux con la etiqueta `uart-echo`, Python 3 con `venv`
 y acceso a `/dev/ttyUSB0`. El dispositivo conectado debe tener ya cargado un

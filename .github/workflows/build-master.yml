@@ -30,3 +30,8 @@ jobs:
             exit 1
           fi
           ./build_all.sh
+          python3 scripts/dongle_size_report.py \
+            --map build/G031/Dongle.map \
+            --elf build/G031/Dongle.elf \
+            --output build/G031/Dongle-size.md
+          cat build/G031/Dongle-size.md >> "$GITHUB_STEP_SUMMARY"
