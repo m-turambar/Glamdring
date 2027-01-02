@@ -73,6 +73,30 @@ class SizeReportTests(unittest.TestCase):
         rendered = size_report.report(regions, sections, contributions)
         self.assertNotIn('"Available flash"', rendered)
 
+    def test_expanded_merged_strings_are_counted_once(self):
+        sections = size_report.parse_objdump(OBJDUMP)
+        map_text = MAP.replace(
+            " .text.main\n"
+            "                0x08000000 0x4 CMakeFiles/Dongle.elf.dir/Dongle.cpp.o\n"
+            " .text.other    0x08000004 0x4 HAL/CMakeFiles/HAL.dir/GPIO_Port.cpp.o",
+            " *(.rodata*)\n"
+            " .rodata.str1.4\n"
+            "                0x08000000 0x8 CMakeFiles/Dongle.elf.dir/Dongle.cpp.o\n"
+            "                0x3 (size before relaxing)\n"
+            " .rodata.str1.4\n"
+            "                0x08000008 0x5 HAL/CMakeFiles/HAL.dir/GPIO_Port.cpp.o",
+        )
+        regions, contributions = size_report.parse_map(map_text, sections)
+        self.assertEqual(contributions["Merged string sections"], [8, 0])
+        rendered = size_report.report(regions, sections, contributions)
+        self.assertIn("| `Merged string sections` | 8 B | 0 B |", rendered)
+        self.assertIn("| **Total** | **16 B** | **12 B** |", rendered)
+
+    def test_out_of_bounds_input_is_rejected(self):
+        sections = size_report.parse_objdump(OBJDUMP)
+        with self.assertRaisesRegex(ValueError, "Input section outside"):
+            size_report.parse_map(MAP.replace("0x08000004 0x4", "0x08000008 0x4"), sections)
+
     def test_map_must_match_elf_even_for_wrapped_headers(self):
         sections = size_report.parse_objdump(OBJDUMP)
         with self.assertRaisesRegex(ValueError, "Map and ELF disagree"):

@@ -106,7 +106,9 @@ Requiere Python 3.8 o posterior y `arm-none-eabi-objdump` en el PATH (también s
 puede indicar con `--objdump`). El reporte muestra el mapa de secciones FLASH,
 incluida una barra de direcciones muestreada (secciones pequeñas pueden no aparecer),
 contribuciones de objetos y capacidad disponible. La RAM usada incluye la reserva
-de heap y stack del linker, no su uso real. El gráfico Mermaid depende del
+de heap y stack del linker, no su uso real. Las cadenas fusionadas por el linker
+se agrupan cuando sus bytes no pueden atribuirse de forma fiable a un solo objeto.
+El gráfico Mermaid depende del
 visor Markdown; el resumen de Actions podría mostrar el código en vez del gráfico.
 Las cifras reflejan el ELF y map existentes: recompila antes de generar el reporte.
 

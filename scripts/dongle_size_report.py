@@ -17,6 +17,7 @@ INPUT_SECTION = re.compile(rf"^\s+(\.\S+|COMMON)\s+({HEX})\s+({HEX})\s+(.+)$")
 INPUT_WRAPPED = re.compile(rf"^\s+({HEX})\s+({HEX})\s+(.+)$")
 INPUT_NAME = re.compile(r"^\s+(\.\S+|COMMON)\s*$")
 OUTPUT_WRAPPED = re.compile(rf"^\s+({HEX})\s+({HEX})(?:\s|$)")
+RELAXED_SIZE = re.compile(rf"^\s+({HEX})\s+\(size before relaxing\)\s*$")
 OBJDUMP_SECTION = re.compile(
     r"^\s*\d+\s+(\S+)\s+([0-9a-fA-F]+)\s+"
     r"([0-9a-fA-F]+)\s+([0-9a-fA-F]+)\s+"
@@ -81,18 +82,21 @@ def parse_map(text, sections):
         raise ValueError("Missing FLASH or RAM memory region")
 
     contributions = defaultdict(lambda: [0, 0])
+    inputs = []
     seen = set()
     current = None
-    pending = False
+    pending = None
     output_pending = False
+    input_group = 0
     for line in body.splitlines():
         if not line.startswith((" ", "\t")):
             if output_pending:
                 raise ValueError(f"Missing map section address: {current.name}")
             match = OUTPUT_SECTION.match(line)
             current = None
-            pending = False
+            pending = None
             output_pending = False
+            input_group += 1
             if match:
                 name, address, size = match.groups()
                 section = sections.get(name)
@@ -113,21 +117,48 @@ def parse_map(text, sections):
                 raise ValueError(f"Map and ELF disagree on {current.name}")
             output_pending = False
             continue
+        if line.lstrip().startswith("*("):
+            input_group += 1
+        relaxed = RELAXED_SIZE.match(line)
+        if relaxed and inputs and inputs[-1][0] == current:
+            inputs[-1][4] = int(relaxed.group(1), 16)
+            continue
         match = INPUT_SECTION.match(line)
         if match:
-            _, address, size, path = match.groups()
+            input_name, address, size, path = match.groups()
         elif pending and (match := INPUT_WRAPPED.match(line)):
             address, size, path = match.groups()
+            input_name = pending
         else:
-            pending = bool(INPUT_NAME.match(line))
+            name_match = INPUT_NAME.match(line)
+            pending = name_match.group(1) if name_match else None
             continue
-        pending = False
+        pending = None
         address, size = int(address, 16), int(size, 16)
-        if not size or not re.search(r"\.(?:o|obj)(?:\)|$)", path.strip()):
+        if not re.search(r"\.(?:o|obj)(?:\)|$)", path.strip()):
             continue
-        if address < current.vma or address + size > current.vma + current.size:
-            raise ValueError(f"Input section outside {current.name}: {line.strip()}")
+        inputs.append([current, input_name, address, size, None, path, input_group])
+
+    index = 0
+    while index < len(inputs):
+        current, input_name, address, size, before_relaxing, path, group = inputs[index]
+        index += 1
+        if not size:
+            continue
         name = source_name(path)
+        if (input_name.startswith(".rodata.str") and before_relaxing is not None
+                and size > before_relaxing and index < len(inputs)
+                and inputs[index][0] == current and inputs[index][1] == input_name
+                and inputs[index][2] == address + size and inputs[index][6] == group):
+            name = "Merged string sections"
+            synthetic_address = address + size
+            while (index < len(inputs) and inputs[index][0] == current
+                   and inputs[index][1] == input_name and inputs[index][6] == group
+                   and inputs[index][2] == synthetic_address):
+                synthetic_address += inputs[index][3]
+                index += 1
+        if address < current.vma or address + size > current.vma + current.size:
+            raise ValueError(f"Input section outside {current.name}: {input_name} {address:#x} {size:#x} {path}")
         if in_region(current.lma, current.size, regions["FLASH"]) and "LOAD" in current.flags:
             contributions[name][0] += size
         if in_region(current.vma, current.size, regions["RAM"]):
@@ -252,7 +283,7 @@ def report(regions, sections, contributions):
         "## Contribution by translation unit",
         "",
         "Retained input sections are attributed to the object containing them; inline code may originate in another file.",
-        "Initialized data counts in both flash and RAM. Libraries and runtime are grouped; padding, gaps, reserved heap/stack and unattributed bytes are separate.",
+        "Initialized data counts in both flash and RAM. Libraries and runtime are grouped; merged strings, padding, gaps, reserved heap/stack and unattributed bytes are separate.",
         "",
         "| Source / category | Flash | RAM |",
         "|---|---:|---:|",
